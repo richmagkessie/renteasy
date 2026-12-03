@@ -1,6 +1,6 @@
 # RentEasy — Builder Specification
 
-**Version:** 2.0 (supersedes the AI-chat-centred PRD/SRS v1.0 of 22 Feb 2026)
+**Version:** 2.1 (supersedes the AI-chat-centred PRD/SRS v1.0 of 22 Feb 2026)
 **Date:** 3 December 2026
 **Status:** Ready to build: Phase 0 and Phase 1
 **Audience:** Engineers, designers and AI coding agents building the RentEasy apps
@@ -17,6 +17,15 @@ This file is the single source of truth for building RentEasy. It is written so 
 - Sections 14–18 cover **quality, security, compliance and delivery**.
 - Anything marked `[DECISION]` is an open choice that the product owner must settle. Do not guess; build behind a config flag or an interface so the choice can be made later.
 - Anything marked `[YOUR FEE]` or `[CONFIG]` is a value that must come from configuration, never hard-coded.
+
+Companion documents in this repository:
+
+| Document | Contents |
+|---|---|
+| [business-model.md](business-model.md) | Proposed fees, refund rules, unit economics, agent pay plan |
+| [messages.md](messages.md) | Every WhatsApp, SMS and push message, ready for Meta template approval |
+| [legal-drafts.md](legal-drafts.md) | Draft landlord agreement, tenant terms, privacy notice, agent code of conduct (for lawyer review) |
+| [team-and-budget.md](team-and-budget.md) | Team, hiring order, budget template and the timeline to AREF 2027 |
 
 Where this file and the older PRD/SRS disagree, **this file wins**. The old AI chat assistant is **out of scope**.
 
@@ -43,7 +52,7 @@ It works because:
 - A conversational AI house-hunting assistant (dropped).
 - A self-service listing portal where landlords upload their own photos. Only RentEasy agents create listings.
 - Escrow that holds tenants' money on RentEasy's own account (regulatory risk; see Section 17).
-- True 3D scanning (later phase; see Section 19).
+- True 3D scanning (later phase; see Section 18, Phase 3).
 
 ---
 
@@ -145,12 +154,67 @@ Rules:
 
 ### 5.5 Tenant: other screens
 
-- **Map:** listing pins with price labels; clustering; filter chips shared with the feed.
-- **Saved:** saved listings and snapshots from live tours; removed listings shown greyed with "No longer available".
-- **Tours:** upcoming and past live tours and in-person visits.
-- **Reserve flow** (Phase 2, Section 12): summary of terms → pay `[YOUR FEE]` reservation via MoMo → landlord confirmation → move-in checklist.
-- **Profile:** name, phone, ID verification status, notification settings, data-saving settings, help, delete account.
-- **Onboarding:** phone number → OTP → name → optional preferences (areas, budget, room type) used only to sort the feed.
+#### 5.5.1 Onboarding
+1. **Welcome** (3 short slides, skippable): "See every room before you travel" · "Free live video tours" · "Never pay an agent directly".
+2. **Phone number:** Ghana number field with +233 prefix fixed; validates 9 digits after the prefix. Button "Send code".
+3. **OTP:** 6 boxes, auto-read on Android (SMS Retriever API), resend after 30 s, "Wrong number?" link back.
+4. **Name:** first and last name. Required.
+5. **Preferences (optional, skippable):** areas (multi-select chips from the city's areas), budget band (slider in GHS), room types, move-in month. Used only to sort the feed and send new-listing alerts.
+6. **Notifications permission** with explanation: "We'll remind you before live tours and tell you when rooms you'd like are filmed."
+7. Lands on the Feed.
+
+Returning users skip straight to the Feed while their refresh token is valid.
+
+#### 5.5.2 Map
+- Full-screen map centred on the selected area, or on the user's location if permission granted.
+- Pins show price labels ("900"); pins cluster with a count when zoomed out.
+- Pins for listings with a live tour slot in the next 24 h have the amber dot.
+- Top: search field (area or landmark, e.g. "KNUST", "Kejetia", "Adum") and the same filter chips as the Feed.
+- Tapping a pin opens a bottom card: cover image, price, room type, area, "Filmed N days ago", buttons View and Request live tour.
+- "Search this area" button appears after panning.
+- Before booking, pins sit at the listing's **approximate location** (offset randomly within 150 m `[CONFIG]`) to protect landlords (Section 15).
+
+#### 5.5.3 Saved
+- Two tabs: **Listings** and **Snapshots**.
+- Listings: cards in save order, newest first. Badges: "Price changed" (with old and new price), "Live tour today", "No longer available" (greyed, cannot open media, can remove).
+- Snapshots: stills saved during live tours, grouped by listing and tour date; tap to view full screen; delete.
+- Empty state: "Save rooms you like. We'll tell you if the price changes or they're about to go."
+
+#### 5.5.4 Tours
+- Tabs: **Upcoming** and **Past**.
+- Upcoming card: date and time, property, agent, kind (Live video / In person), countdown; actions: Join (enabled 10 minutes before), Reschedule, Cancel. In-person cards also show the meeting point and a "Get directions" button (exact location revealed after booking).
+- Past card: outcome chosen, rating given, buttons "Book in-person visit" or "Reserve" if the listing is still live.
+- Cancel asks for a reason (Found another place / Time doesn't work / Changed my mind / Other). Cancelling less than 1 hour before counts as a late cancellation `[CONFIG]`.
+
+#### 5.5.5 Book an in-person visit
+Same as the live-tour booking (Section 5.3) with kind "In person": slots come from the agent's in-person availability (Section 9.2), and the confirmation shows the meeting point, the agent's name and photo, and the safety line "Your agent will show their RentEasy ID. Never pay anyone at the property."
+
+#### 5.5.6 Messages
+- One thread per listing between the tenant and the listing's agent.
+- Text only in Phase 1; quick replies ("Is it still available?", "Can I bring someone to the viewing?").
+- Phone numbers, MoMo numbers and links typed by either side are masked with a notice: "For your safety, keep contact and payments in RentEasy" `[DECISION: mask or warn only]`.
+- "Report" on any message.
+
+#### 5.5.7 Report a problem with a listing
+Available on every listing and after every tour. Categories: Room doesn't match the photos · Room is not available · Asked to pay outside RentEasy · Agent behaviour · Unsafe property · Other. Free text and optional photo. Confirmation: "Thanks. Our team will review this within 24 hours." Handling rules are in Section 9.4.
+
+#### 5.5.8 Reserve (Phase 2)
+1. **Terms summary:** unit, rent, advance months and amount, deposit, utilities arrangement, move-in date, house rules, RentEasy fee, total due now (fee only) and total due to landlord at signing.
+2. **Confirm identity:** Ghana Card number and selfie (Phase 2 KYC provider `[DECISION]`).
+3. **Pay the reservation fee** via Paystack (MoMo prompt on the phone, or card).
+4. **Waiting for landlord:** the agent confirms with the landlord within 24 h `[CONFIG]`; tenant sees status.
+5. **Confirmed:** next steps checklist — meet at the property, sign the tenancy agreement, pay the landlord the advance through the method in the agreement, record move-in condition (the tenant films a short move-in check with the same guided capture, which becomes dispute evidence).
+6. **Not confirmed in time or landlord declines:** automatic full refund of the fee and similar listings suggested.
+
+#### 5.5.9 Profile and settings
+- Name, phone, photo; ID verification status (Phase 2).
+- Preferences (same as onboarding step 5).
+- Notifications: push, WhatsApp, SMS toggles per type (tour reminders cannot be turned off while a tour is booked).
+- Data: Data saver (360p, no autoplay), download over Wi-Fi only.
+- Language (English at launch).
+- Help: FAQs, "Chat with support" (WhatsApp link to the support number), "Report a safety issue".
+- Legal: Terms, Privacy notice.
+- Delete account: confirmation, explanation of what is kept (Section 15), OTP to confirm.
 
 ### 5.6 Agent: guided capture
 
@@ -172,23 +236,98 @@ The most important screen in the product. Full spec in Section 7 and Section 8.
 
 ### 5.7 Agent: other screens
 
-- **Today:** upcoming live tours, listings with pending availability checks, rejected shots to redo, new landlord leads.
-- **New property:** landlord details → property details → room plan (Section 7.2) → mandate signature → guided capture → submit for review.
-- **My listings:** status (Draft, Capturing, In review, Changes requested, Live, Paused, Let), quick actions.
-- **Live tour console:** agent side of the call. Shows the tenant's focus list, incoming quick requests (each can be ticked "Shown"), a room selector to update the tenant's progress strip, and a notes field.
-- **Availability:** the agent sets weekly slots for live tours and in-person visits, and blocks time off.
-- **Performance:** listings captured, first-time AI pass rate, tours run, lets closed, tenant rating.
+#### 5.7.1 Agent sign-in and device enrolment
+- Agents are created by Ops (Section 5.8). The agent signs in with their phone number and OTP.
+- First sign-in on a phone runs **device enrolment**: platform attestation, key generation in the OS keystore, upload of the public key. Only one active device per agent; enrolling a new phone revokes the old one after Ops approval.
+- The agent must accept the Agent Code of Conduct (docs/legal-drafts.md) on first sign-in and after each new version.
+
+#### 5.7.2 Today
+Sections in order, each hidden when empty:
+1. **Next tour:** card with countdown, tenant first name, property, kind, tenant's focus list; button "Start" (opens the Live tour console 5 minutes before).
+2. **Fix rejected shots:** list grouped by property: shot name, reason, "Go to shot". Shots are only fixable at the property (geofence).
+3. **Waiting for verification:** shots uploaded and still in L2, and shots still queued on the phone with an upload button ("Upload now on mobile data").
+4. **Availability checks to chase:** listings paused because the landlord did not reply; buttons Call landlord, Mark available (requires note), Mark let.
+5. **Re-film due:** listings whose media are older than the refresh window.
+6. **New leads:** landlord leads assigned by Ops (name, area, phone, notes).
+7. **Today's numbers:** shots verified, tours done, rating.
+
+#### 5.7.3 New property flow
+1. **Landlord:** search existing landlords by phone; or create (name, phone, preferred channel, ID type and number, proof of ownership or authority to let — see Section 9.4).
+2. **Property:** "Use my location" sets the pin (agent must be at the property; accuracy ≤ 25 m); address text; Ghana Post GPS address (validated format, e.g. `AK-123-4567`); area auto-detected from the pin, editable; landmark ("Behind Ayeduase Presby church"). Duplicate check: if another property exists within 30 m with a similar address, the agent must confirm it is different or open the existing property.
+3. **Shared spaces:** which rooms are shared by more than one unit (bathroom, kitchen, compound, utilities). Shared rooms are filmed once for the property (Section 7.4).
+4. **Units:** add one or more units, each with type, label ("Room 3, ground floor"), occupants, furnishing, private rooms (bedrooms, private bathroom, private kitchen, living room). Occupied units: ask "Is someone living here now?" → if yes, the current occupant's consent is required before filming (Section 9.4).
+5. **Terms per unit:** rent, advance months (1–6 by default; Section 17), deposit, utilities, available date, house rules (visitors, pets, curfew, cooking), RentEasy fees (pre-filled from config, read-only for agents).
+6. **Mandate:** generated summary in plain English; landlord reads on the agent's phone; landlord draws signature; OTP sent to the landlord's phone and entered; PDF created and sent to the landlord by WhatsApp.
+7. **Room plan review:** list of rooms and the generated shot count ("38 shots, about 35 minutes").
+8. **Start capture** → Section 5.6.
+9. **Submit for review:** checklist of the publish gates (Section 8.6) with any blockers listed; description field (the agent writes 2–4 sentences; the app suggests one from the unit data which the agent must edit or confirm).
+
+#### 5.7.4 My listings
+- Filter tabs: All · Capturing · In review · Changes requested · Live · Paused · Let.
+- Card: cover, unit label, property, status chip, last availability confirmation, upcoming tours count.
+- Listing actions: Edit terms (price change requires landlord OTP; see Section 9.4), Pause, Mark let (requires tenant name or "let outside RentEasy"), Re-film room, View as tenant.
+
+#### 5.7.5 Live tour console
+- Rear camera full screen; the agent is filming.
+- Top: tenant first name, elapsed time, connection quality.
+- **Room selector** (horizontal chips): tapping sets the tenant's "Now in" room.
+- **Tenant's focus list** from booking, each tickable "Shown".
+- **Incoming requests** appear as a banner with a sound and vibration ("Show the ceiling"), then sit in a list; tap "Shown" when done.
+- Notes field (private, saved to the tour).
+- Controls: mute, switch camera (front camera only for greeting), torch, end.
+- After the call: outcome as the agent saw it (Interested / Not interested / Wants in-person visit), and notes.
+
+#### 5.7.6 Availability
+- Weekly grid (Mon–Sun, 07:00–19:00) where the agent paints blocks for **Live tours** and **In-person visits**, per area.
+- Time off: date range with reason; existing bookings in that range must be reassigned by Ops before time off is approved.
+- Preview: "This gives tenants 46 live-tour slots next week."
+
+#### 5.7.7 Performance
+- This month and last month: listings captured, first-time AI pass rate, average capture time per listing, tours run, no-shows, lets, tenant rating, reports received.
+- Bonus tracker showing the components of the agent pay plan (docs/business-model.md, Section 4).
 
 ### 5.8 Admin console (web)
 
-- **Review queue:** listings submitted for review, oldest first. For each: every shot with its AI result, GPS map of capture points, defect list, mandate PDF. Actions: Approve (goes live), Request changes (per shot, with reason), Reject.
-- **Listings:** search, filter by status/area/agent; pause or unpublish.
-- **Agents:** create, suspend, licence details and expiry, performance.
-- **Landlords:** contact, properties, mandates, availability response history.
-- **Tours and bookings:** all scheduled and past tours; no-shows; ratings.
-- **Disputes:** case view with the dated listing media as evidence.
-- **Settings:** fees, slot length, availability-check interval, shot templates, AI thresholds.
-- **Analytics:** the pilot metrics in Section 16.
+Admin roles: **Reviewer** (review queue, listings, reports) and **Ops admin** (everything). All actions are written to the audit log.
+
+#### 5.8.1 Review queue
+- Table: listing, agent, area, submitted at, shots (verified / review / rejected), defects, AI flags (reused media, recapture, offline start), age. Sorted oldest first; SLA colour when older than 24 h.
+- **Review screen:**
+  - Left: room tree with every shot; each shot shows the media player, L1 results, L2 JSON result rendered as a checklist, model name and version, capture metadata (time, GPS accuracy, distance from pin, device).
+  - Right: map with the property pin, the geofence circle and every capture point; GPS track for the C1 walk-in.
+  - Defects panel: each defect with its shot and the agent's note.
+  - Mandate PDF and terms; landlord ownership evidence.
+  - Actions per shot: Approve, Reject with reason (sent to the agent). Actions per listing: Approve and publish, Request changes, Reject (with reason; agent and Ops notified).
+- Keyboard shortcuts: J/K next/previous shot, A approve shot, R reject shot.
+- **Reviewer-AI agreement** is recorded on every shot decision and feeds the metrics (Section 16).
+
+#### 5.8.2 Listings
+Search by area, agent, status, price, unit type, last confirmation; bulk pause; open as tenant; history (status changes, price changes, reports).
+
+#### 5.8.3 Reports and disputes
+- Queue of tenant reports (Section 5.5.7) with SLA; actions: Contact tenant, Contact agent, Pause listing, Close with outcome.
+- Dispute case view: timeline of the listing media, mandate, messages, tour logs and payments; "Export evidence pack" (PDF + media links) for Rent Control or mediation.
+
+#### 5.8.4 Agents
+Create agent (name, phone, employee code, REAC licence number and expiry, base area); suspend; revoke device; reassign listings, landlords and tours (Section 9.4); view performance; licence-expiry alerts 30 days ahead.
+
+#### 5.8.5 Landlords and properties
+Landlord record, properties, mandates (active/expired), availability-check history and response rate, notes; merge duplicate properties.
+
+#### 5.8.6 Tours
+Calendar of all tours by agent; no-show tracking; reassign a tour to another agent; ratings.
+
+#### 5.8.7 Shot templates
+Edit templates as data (Section 7.3): name, instruction, media type, minimum duration, checks, example media upload, required flag. Publishing a new template version applies to new capture sessions only.
+
+#### 5.8.8 Messages and broadcasts
+Edit WhatsApp/SMS/push message templates (docs/messages.md); see Meta approval status for WhatsApp templates; send a broadcast to a filtered segment (e.g. tenants who saved listings in Kotei) — only with approved templates and opted-in users.
+
+#### 5.8.9 Settings
+Fees, slot length, buffers, availability-check interval, media refresh window, geofence radius, L1 and L2 thresholds, AI spend cap per listing, feature flags.
+
+#### 5.8.10 Analytics
+The pilot dashboard (Section 16), filterable by area, agent and date range; CSV export.
 
 ---
 
@@ -296,6 +435,20 @@ Type: **P** = photo, **V(n)** = video of at least n seconds. "AI checks" are wha
 
 **Defect shots** (unlimited, any room): "Note defect" opens the camera for an extra photo or video, then asks for a category (Water stain, Leak, Crack, Mould, Broken fitting, Pest sign, Other) and a short note. Defects appear on the listing.
 
+**Reference examples.** Every template needs 2–3 example photos or short clips showing a good shot, shown as the "Example" thumbnail during capture. They are produced during Phase 0 field tests (Section 20): agents film 10 real properties; the reviewer picks the best example per template; Ops uploads them in the template editor (Section 5.8.7). Until then the thumbnail shows a simple line illustration of the framing.
+
+### 7.4 Shared spaces in multi-unit properties
+
+Many Ghanaian properties are compound houses where several units share a bathroom, kitchen, compound and utilities. Rules:
+
+1. During the New property flow (Section 5.7.3) the agent marks which rooms are **shared** and which units share them.
+2. A shared room belongs to the **property**, not to a unit. It is filmed **once** and attached to every listing that uses it.
+3. A listing's room tabs show shared rooms with a "Shared" label and the number of units sharing ("Bathroom · Shared by 4 rooms").
+4. Shared-room media follow the same refresh window as other media; re-filming a shared room updates every listing that uses it.
+5. The duplicate-media check (Section 8.4) treats media reused **within the same property** as expected, not as a flag.
+6. A defect in a shared room appears on every listing that uses it.
+7. A private room cannot later be marked shared (or the reverse) without re-review of every affected listing.
+
 ---
 
 ## 8. AI shot verification
@@ -349,7 +502,7 @@ Triggered when a shot finishes uploading.
 1. **Integrity:** verify the capture signature (Section 8.5). Fail → reject as "Not captured in app".
 2. **Metadata:** GPS within geofence, capture time within the capture session, device ID matches the agent's registered device.
 3. **Frame sampling:** photos as-is; videos sampled at 1 frame per second plus first and last frame (max 12 frames). Downscale to 768 px on the long edge.
-4. **Duplicate check:** perceptual hash (pHash) of each frame compared with every frame in the media store. Hamming distance ≤ 6 against a **different property** → flag "Possible reused media" for human review. Against the same property's earlier listing → allowed (re-listing).
+4. **Duplicate check:** perceptual hash (pHash) of each frame compared with every frame in the media store. Hamming distance ≤ 6 against a **different property** → flag "Possible reused media" for human review. Within the same property (shared rooms, re-listing) → expected, no flag (Section 7.4).
 5. **Recapture check:** the vision model is asked whether the image appears to be a photo of a screen or a printed photo (moiré, bezels, glare). Positive → reject.
 6. **Template verification:** send the sampled frames and the shot template to the vision AI model with the prompt in Section 8.4.1. Parse the JSON result.
 7. **Defect scan** (ceiling, bathroom and kitchen shots): ask the model to list visible defects with frame index and short description. Each detected defect is shown to the agent as "Possible stain found — confirm and tag?". The agent must either tag it as a defect or mark it "Not a defect" (the reviewer sees both).
@@ -422,6 +575,31 @@ A live listing is **re-confirmed** every 7 days `[CONFIG]` by an automatic Whats
 
 Every verified shot is a labelled example: we know the room, the shot and the checks that passed. Store all frames, model outputs and reviewer decisions (Section 10, `shot_verifications`) so that a custom on-device model can be trained later. Agents and landlords consent to this use in their agreements.
 
+### 8.8 AI verification cost
+
+Verification cost must be measured in Phase 0 and capped by configuration.
+
+**Per-listing cost formula:**
+
+```
+cost_per_listing = Σ over shots ( frames_sent × cost_per_image + prompt_cost + output_cost )
+                 + defect_scans × cost_per_scan
+                 + retries
+```
+
+**Typical volumes** (chamber & hall, private bathroom, shared compound): about 30–38 required shots. Photos send 1 frame; videos send up to 12 frames (1 per second plus first and last); average about 5 frames per shot, so roughly 150–200 images per listing, downscaled to 768 px.
+
+**Controls:**
+- Send 1 frame for photos; for videos send 4 frames first and request more only if the result is `unsure`.
+- Downscale to 768 px; crop to the framing guide where possible.
+- Run L1 strictly so obviously bad shots never reach L2.
+- Use a smaller, cheaper vision model first and escalate only `unsure` results to a larger model (`VisionVerifier` supports a chain).
+- Cache results by `sha256` so re-uploads are not re-verified.
+- **Spend cap per listing** `[CONFIG]`: when reached, remaining shots go straight to human review.
+- Record tokens and cost on every `shot_verifications` row; show cost per listing on the pilot dashboard.
+
+**Phase 0 task:** run the verification test set (Section 20) through at least two providers and record accuracy, latency and cost per listing; choose the provider (Section 21, decision 4) on accuracy first, then cost.
+
 ---
 
 ## 9. Agent and landlord operations
@@ -452,6 +630,27 @@ The advance field shows a notice when more than 6 months is entered (Rent Act, 1
 - In-app messages between tenant and agent are stored and reportable.
 - Tenants rate every tour and every let. Ratings below 3 trigger Ops follow-up.
 - Ops can run mystery-shopper tours flagged in the admin console.
+
+### 9.4 Edge cases and exceptions
+
+| # | Situation | What the product does |
+|---|---|---|
+| 1 | **Landlord lets the unit outside RentEasy** | The weekly availability check (Section 8.6) or the agent records "Let outside RentEasy". The listing is set to `let`, hidden from the feed, and saved-by tenants are told "No longer available". Upcoming tours are cancelled with an apology. If the mandate was exclusive, Ops is alerted to apply the mandate's terms (docs/legal-drafts.md). |
+| 2 | **Landlord changes the rent after filming** | The agent edits the price; the landlord confirms by OTP (mandate amendment). The listing shows "Price updated {date}". Tenants who saved it get a "Price changed" alert. A tenant with a booked tour is notified and can cancel without it counting as late. Price increases after a tenant's reservation are not allowed: the reserved terms are locked. |
+| 3 | **Agent leaves RentEasy or is suspended** | Ops reassigns the agent's landlords, listings and upcoming tours to another agent in one action. Tenants with tours get "Your tour is now with {agent}". The device is revoked; queued uploads not yet received are lost and the affected shots are set to re-film. Media already uploaded stay with RentEasy. |
+| 4 | **Tenant reports a mismatch or a request to pay outside RentEasy** | Report enters the queue (Section 5.8.3). Auto-pause the listing after 2 independent reports, or 1 report from a tenant who did an in-person visit, or any "Asked to pay outside RentEasy" report. Ops investigates within 24 h. Confirmed agent misconduct → suspension (Agent Code of Conduct). |
+| 5 | **Unit is occupied by the current tenant** | Filming needs the occupant's consent: the agent records the occupant's name and phone and the occupant confirms by OTP. The agent films with minimal personal belongings visible and no people. Face blurring runs on all media. If consent is refused, the listing waits until the unit is vacant (listing status `capturing`, note "Filming after current tenant leaves on {date}"). |
+| 6 | **No water or power during filming** | The agent marks the shot "Can't film now" with reason (No water supply / Power outage). The listing cannot go live until the shot is filmed, **or** a reviewer accepts it as not applicable, in which case the listing shows the disclosure "Water was off during filming on {date}". |
+| 7 | **Weak GPS indoors** | Concrete buildings block GPS. The capture session takes a strong fix (≤ 25 m) at the entrance. Indoor shots are allowed when the last good fix is within 10 minutes and inside the geofence, and the phone has not moved more than 100 m since (step counter and network location). The shot records `gps_mode = "carried"` and the reviewer sees it. |
+| 8 | **Agent's phone lost or stolen** | Agent reports to Ops; Ops revokes the device (keys invalid, sessions ended). Unsent shots are lost and set to re-film. The new phone is enrolled (Section 5.7.1). |
+| 9 | **Two agents create the same property** | The duplicate check in the New property flow catches most cases. Otherwise Ops merges the properties in the admin console; listings keep their media; the senior agent keeps the landlord. |
+| 10 | **Two tenants want the same unit** | Live tours and visits are not exclusive. The first **paid reservation** (Phase 2) wins; in Phase 1, the first tenant the landlord confirms through the agent. Others who saved, toured or booked are notified and shown similar listings. |
+| 11 | **The person signing is not the owner** | The mandate asks for proof of ownership or authority to let: one of indenture / land title, property rate receipt in their name, utility bill in their name, or a signed letter from the owner. Photo stored privately; reviewer checks it. Without it the listing cannot go live `[DECISION: required in pilot or Phase 2]`. |
+| 12 | **Property condition changes after filming** (repair, new damage) | Agent re-films the affected room; defects can be marked "Fixed" only with a new verified shot of the same spot. |
+| 13 | **Landlord unreachable for weeks, sells or dies** | Listing paused after the availability-check rules; Ops cancels the mandate when confirmed; tenants with tours notified. |
+| 14 | **Media copied to other sites** | Playback shows a light watermark with "RentEasy" and the listing ID. Shared links open the RentEasy listing, not raw media. |
+| 15 | **Tenant moves in and finds a mismatch** | Tenant opens a dispute from Tours or Profile; the evidence pack (listing media with dates, defects disclosed, move-in check video) is compared. Fee refund rules are in docs/business-model.md, Section 2. |
+| 16 | **Tenant or agent behaves unsafely during a visit** | "Report a safety issue" in Profile and after every visit; Ops calls back within 1 hour during working hours; agent suspended pending review for serious reports. In-person visits require the agent to check in and out in the app at the property. |
 
 ---
 
@@ -486,13 +685,15 @@ properties
 
 mandates
   id, property_id, landlord_id, agent_id, terms (jsonb), exclusive_until (date),
-  signed_at, landlord_otp_verified_at, pdf_url, status (active|expired|cancelled)
+  signed_at, landlord_otp_verified_at, pdf_url, status (active|expired|cancelled),
+  ownership_evidence_type, ownership_evidence_key, version (int)
 
 units
   id, property_id, unit_type (single_room|chamber_and_hall|self_contain|one_bed|two_bed|three_bed|apartment|shared_house),
   label, max_occupants, furnished (none|partly|fully), bathroom (private|shared),
   kitchen (private|shared|none), water_source (jsonb), power (prepaid|postpaid|shared),
-  parking (bool), security (jsonb)
+  parking (bool), security (jsonb), occupied (bool),
+  occupant_name, occupant_phone, occupant_consent_at
 
 listings
   id, unit_id, agent_id, mandate_id, status (draft|capturing|in_review|changes_requested|live|paused|let|archived),
@@ -501,8 +702,12 @@ listings
   last_availability_confirmed_at, let_at
 
 rooms
-  id, listing_id, room_type (living|bedroom|bathroom|kitchen|compound|utilities),
-  label ("Bedroom 1"), order_index, shared (bool)
+  id, property_id, unit_id (nullable: null = shared property room, Section 7.4),
+  room_type (living|bedroom|bathroom|kitchen|compound|utilities),
+  label ("Bedroom 1"), shared_by_units (int), cant_film_reason (nullable)
+
+listing_rooms
+  listing_id, room_id, order_index      -- a shared room links to many listings
 
 shot_templates
   id, room_type, code ("W3"), name, media_type (photo|video), min_duration_s,
@@ -517,13 +722,15 @@ shots
   id, room_id, template_id (nullable for defect shots), session_id, kind (required|defect),
   media_type, storage_key, playback_url, thumbnail_url, duration_s, width, height,
   sha256, manifest (jsonb), signature, captured_at, location (geography point),
-  gps_accuracy_m, status (uploading|uploaded|verified|rejected|needs_review|not_applicable),
+  gps_accuracy_m, gps_mode (fix|carried),
+  status (uploading|uploaded|verified|rejected|needs_review|not_applicable|cant_film_now),
   na_reason, order_index
 
 shot_verifications
   id, shot_id, layer (device|server|human), model_name, model_version,
   input_frames (jsonb: storage keys), output (jsonb), decision (pass|fail|review),
-  reason_code, reason_text, reviewer_id (nullable), created_at
+  reason_code, reason_text, reviewer_id (nullable),
+  tokens_in, tokens_out, cost_usd_micros, created_at
 
 defects
   id, listing_id, room_id, shot_id, category, note, source (agent|ai_confirmed),
@@ -570,6 +777,20 @@ disputes
 
 audit_log
   id, actor_id, action, entity, entity_id, before (jsonb), after (jsonb), created_at
+
+listing_price_changes
+  id, listing_id, old_rent_pesewas, new_rent_pesewas, landlord_otp_verified_at, changed_by
+
+reports
+  id, listing_id, tour_id (nullable), reporter_id, category, body, photo_key,
+  status (open|investigating|closed), outcome, handled_by
+
+visit_checkins
+  id, tour_id, agent_id, kind (in|out), location, at
+
+message_templates
+  id, key, channel (whatsapp|sms|push|email), locale, body, variables (jsonb),
+  meta_status (draft|submitted|approved|rejected), version
 
 events
   id, user_id, name, props (jsonb), created_at   -- analytics, see Section 16
@@ -658,7 +879,7 @@ Phase 2:
 - Provider: **Paystack** (MTN MoMo, Telecel Cash, AirtelTigo Money, cards).
 - Tenant pays the **reservation fee** `[YOUR FEE]` in the app. The landlord's rent advance is paid **directly to the landlord** (or via Paystack split payments to the landlord's subaccount), never held on RentEasy's own account. See Section 17.
 - Landlord fee `[YOUR FEE]` (if any) is invoiced by RentEasy and paid by MoMo link.
-- Refund rules `[DECISION]`: proposed — full reservation-fee refund if the landlord withdraws or the unit does not match the listing; no refund if the tenant withdraws after landlord confirmation.
+- Fee amounts and refund rules: see business-model.md, Sections 1 and 2.
 - Receipts: PDF and WhatsApp message for every payment.
 - Mobile Money wallet limits can block large payments; the reservation fee is designed to stay well under typical limits.
 
@@ -928,7 +1149,7 @@ Reservations and Paystack payments; landlord invoicing; receipts; disputes modul
 
 | # | Decision | Owner | Default if not decided |
 |---|---|---|---|
-| 1 | RentEasy fees: tenant fee, landlord fee, or both; amounts | Product owner | Placeholder `[YOUR FEE]`, collected manually in pilot |
+| 1 | RentEasy fees: tenant fee, landlord fee, or both; amounts | Product owner | Proposal in business-model.md, Section 1; collected manually in pilot |
 | 2 | Advance above 6 months: block, warn, or allow | Product owner + lawyer | Warn |
 | 3 | Exclusive landlord mandate and duration | Product owner | 60 days exclusive |
 | 4 | Vision AI provider | Tech lead | Choose after testing 2 providers on the verification test set |
@@ -939,7 +1160,10 @@ Reservations and Paystack payments; landlord invoicing; receipts; disputes modul
 | 9 | Portrait or landscape capture | Product owner | Portrait |
 | 10 | Face blurring before AI calls | Tech lead | Yes |
 | 11 | GPS track retention period | Product owner + lawyer | 2 years |
-| 12 | Refund rules for reservations | Product owner | As proposed in Section 12 |
+| 12 | Refund rules for reservations | Product owner | business-model.md, Section 2 |
+| 13 | Mask phone numbers in messages, or warn only | Product owner | Mask |
+| 14 | Proof of ownership required in the pilot | Product owner + lawyer | Required |
+| 15 | KYC provider for Ghana Card checks (Phase 2) | Tech lead | Choose in Phase 2 |
 
 ---
 
